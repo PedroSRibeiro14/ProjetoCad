@@ -1,0 +1,15 @@
+@startuml
+annotation java.lang.Override
+class java.math.BigDecimal
+class java.time.LocalDateTime
+class java.util.Objects
+class realprojfiap.Model.Categoria
+class realprojfiap.Model.Produto
+class realprojfiap.Realprojfiap
+realprojfiap.Model.Categoria ..> java.lang.Override
+realprojfiap.Model.Categoria ..> java.util.Objects
+realprojfiap.Model.Produto ..> java.lang.Override
+realprojfiap.Model.Produto ..> java.math.BigDecimal
+realprojfiap.Model.Produto ..> java.time.LocalDateTime
+realprojfiap.Model.Produto ..> java.util.Objects
+@enduml
