@@ -63,10 +63,13 @@ public class ProdutoView {
     
     }
     public static void update(Produto produto){
-        form(produto);
-        sucesso(produto);
-        show(produto);
-        
+        // Agora grava a alteração no banco (antes só mudava o objeto na memória)
+        form(produto).ifPresent(p -> {
+            if (ProdutoCollectionRepository.update(p) != null) {
+                sucesso(p);
+                show(p);
+            }
+        });
     }
 
     public static void show(Produto produto) {
