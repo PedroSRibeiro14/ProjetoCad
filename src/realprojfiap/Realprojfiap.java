@@ -37,8 +37,9 @@ public class Realprojfiap {
     private static void CadastrarCategoria() {
       Categoriaview view = new Categoriaview();
       Categoriaview.form(null).ifPresent(categoria -> {
-        CategoriaCollectionRepository.save(categoria);
-        view.sucesso(categoria);
+        if (CategoriaCollectionRepository.save(categoria) != null) {   // null = já existia
+            view.sucesso(categoria);
+        }
     });
     }
 
@@ -53,11 +54,17 @@ public class Realprojfiap {
 
     private static void AlterarProduto() {
         Produto produto = ProdutoView.Select(null);
-        ProdutoView.update(produto);
+        if (produto != null) {           // null = usuário clicou em Cancelar
+            ProdutoView.update(produto);
+        }
     }
 
     private static void ConsultarProdutoporId() {
-        Long Id = Long.valueOf(JOptionPane.showInputDialog("Informe o Id do produto: "));
+        String texto = JOptionPane.showInputDialog("Informe o Id do produto: ");
+        if (texto == null || !texto.trim().matches("\\d+")) {   // cancelou ou não digitou um número
+            return;
+        }
+        Long Id = Long.valueOf(texto.trim());
         Produto produto = ProdutoCollectionRepository.findbyId(Id);
             if (produto == null) {
             JOptionPane.showMessageDialog(null, "Produto não encontrado!");
@@ -70,6 +77,9 @@ public class Realprojfiap {
  
     private static void ConsultarProdutoporCategoria() {
     Categoria categoria = Categoriaview.Select(null);
+    if (categoria == null) {
+        return;
+    }
     List<Produto> produtos = ProdutoCollectionRepository.findbyCategoria(categoria);
     
     if(produtos.isEmpty()){
