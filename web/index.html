@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadastro de produtos</title>
+<meta name="claude:search" content="Versão web de um sistema de cadastro de produtos e categorias. A pessoa cadastra categorias, cadastra e altera produtos, consulta por ID e filtra por categoria. Visual em preto e branco com um painel verde-menta, tabela de produtos e formulários em diálogo. Parecido com um painel de estoque ou um CRUD simples.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* ===========================================================
+   CSS moderno usado aqui:
+   - @layer         : organiza a ordem de prioridade do CSS
+   - light-dark()   : tema claro/escuro numa linha só
+   - nesting nativo : & dentro de seletores, sem Sass
+   - :has()         : "seletor pai" (ex.: campo inválido pinta o label)
+   - container queries (@container): o componente se adapta ao
+     tamanho da caixa onde está, não da tela inteira
+   - clamp()        : tamanhos fluidos sem media query
+   - <dialog>       : modal nativo do HTML
+   - color-mix()    : mistura cores direto no CSS
+   =========================================================== */
+@layer base, layout, comps;
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#ffffff, #0b0b0b);
+    --ink: light-dark(#0b0b0b, #f4f4f4);
+    --muted: light-dark(#5c5c5c, #a3a3a3);
+    --line: light-dark(#e4e4e4, #262626);
+    --mint: #b8f5d0;
+    --field: light-dark(var(--mint), #0b0b0b);
+    --field-ink: light-dark(#0b0b0b, var(--mint));
+    --danger: light-dark(#c8102e, #ff6b7d);
+    --r: 14px;
+  }
+  :root[data-theme=light] { color-scheme: light }
+  :root[data-theme=dark]  { color-scheme: dark }
+
+  * { box-sizing: border-box; min-width: 0 }
+  [hidden] { display: none !important }
+  html, body { height: 100% }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 Inter, system-ui, sans-serif;
+    overflow-x: clip;
+  }
+  h1, h2, h3 { font-family: "Space Grotesk", Inter, sans-serif; line-height: 1.05; margin: 0 }
+  button, input, select, textarea { font: inherit; color: inherit }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
+}
+
+@layer layout {
+  .app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100%;
+    @media (min-width: 900px) { grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr) }
+  }
+
+  /* Painel verde: números + formulários */
+  .field {
+    background: var(--field);
+    color: var(--field-ink);
+    padding: clamp(20px, 4vw, 48px) max(16px, 4vw);
+    display: grid;
+    align-content: start;
+    gap: 28px;
+    border-right: 1px solid var(--line);
+    container-type: inline-size;   /* ← vira "container" para @container */
+  }
+
+  .list {
+    padding: clamp(20px, 4vw, 48px) max(16px, 4vw);
+    display: grid;
+    align-content: start;
+    gap: 20px;
+  }
+}
+
+@layer comps {
+  .brand { font-size: 15px; font-weight: 600; display: flex; gap: 8px; align-items: center }
+  .brand svg { width: 22px; height: 22px }
+  .title { font-size: clamp(32px, 5cqi, 52px); font-weight: 700 }
+
+  /* Números grandes: muda de 1 para 3 colunas conforme o painel cresce */
+  .stats {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    @container (max-width: 380px) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+    & div { border-top: 2px solid currentColor; padding-top: 8px }
+    & b { display: block; font: 700 clamp(26px, 9cqi, 44px)/1 "Space Grotesk", sans-serif; font-variant-numeric: tabular-nums }
+    & span { font-size: 13px }
+  }
+
+  /* Abas: Produto / Categoria */
+  .tabs {
+    display: flex; gap: 6px;
+    & button {
+      flex: 1; min-height: 44px; border-radius: 999px; cursor: pointer;
+      border: 2px solid currentColor; background: transparent; font-weight: 600;
+      &[aria-selected=true] { background: var(--field-ink); color: var(--field) }
+    }
+  }
+
+  form { display: grid; gap: 14px }
+  .row2 { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+  label { display: grid; gap: 4px; font-size: 14px; font-weight: 500 }
+  input, select, textarea {
+    font-size: 16px; min-height: 44px; padding: 10px 12px;
+    border-radius: 10px; border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+    background: light-dark(#fff, #161616); color: var(--ink);
+    &:focus { border-color: currentColor; outline: none }
+  }
+  textarea { resize: vertical; min-height: 72px }
+  /* :has() — se o campo dentro do label está inválido (e já foi tocado), o label avisa */
+  label:has(:user-invalid) { color: var(--danger); & input { border-color: var(--danger) } }
+
+  .btn {
+    min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+    border: 2px solid var(--ink); background: var(--ink); color: var(--bg); font-weight: 600;
+    transition: transform .12s;
+    &:active { transform: scale(.97) }
+    &.ghost { background: transparent; color: var(--ink) }
+  }
+  .field .btn { border-color: var(--field-ink); background: var(--field-ink); color: var(--field) }
+
+  /* Barra de busca e filtros */
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+  .search { flex: 1 1 220px; display: flex; gap: 8px; & input { flex: 1 } }
+  .chips {
+    display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+    & button {
+      flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--line); background: transparent; font-size: 14px;
+      &[aria-pressed=true] { background: var(--mint); color: #0b0b0b; border-color: var(--mint); font-weight: 600 }
+    }
+  }
+  .hint { color: var(--muted); font-size: 14px; margin: 0 }
+
+  /* Tabela */
+  .scroll { overflow-x: auto }
+  table { width: 100%; border-collapse: collapse; font-size: 15px }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--line) }
+  td { padding: 14px 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap }
+  td small { display: block; color: var(--muted); font-size: 13px }
+  tr { transition: background .15s; &:hover { background: color-mix(in srgb, var(--mint) 22%, transparent) } }
+  tr.flash { background: color-mix(in srgb, var(--mint) 55%, transparent) }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--mint); color: #0b0b0b; font-size: 13px; font-weight: 500 }
+  .act { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 14px }
+  .empty { padding: 40px 0; text-align: center; color: var(--muted) }
+
+  @media (max-width: 600px) {
+    table { font-size: 14px }
+    .stack thead { display: none }
+    .stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--line) }
+    .stack td { display: flow-root; border: 0; padding: 3px 0; padding-inline-start: 7em }
+    .stack td::before { content: attr(data-l); float: inline-start; width: 6.5em; margin-inline-start: -7em; color: var(--muted); font-size: 13px }
+  }
+
+  /* Modal nativo */
+  dialog {
+    width: min(520px, calc(100% - 32px)); border: 0; border-radius: var(--r); padding: 24px;
+    background: var(--bg); color: var(--ink);
+    &::backdrop { background: rgb(0 0 0 / .45); backdrop-filter: blur(2px) }
+    & h3 { font-size: 26px; margin-bottom: 16px }
+    & .acts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap }
+    & dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0 0 20px }
+    & dt { color: var(--muted); font-size: 14px }
+    & dd { margin: 0 }
+  }
+
+  /* Aviso (toast) */
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; translate: -50% 120px;
+    background: var(--ink); color: var(--bg); padding: 12px 20px; border-radius: 999px;
+    font-weight: 500; transition: translate .25s; max-width: calc(100% - 32px);
+    &.show { translate: -50% 0 }
+    &.err { background: var(--danger); color: #fff }
+  }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="field">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>
+      ProjetoCad
+    </div>
+    <h1 class="title">Cadastro de produtos</h1>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tabP" aria-selected="true">Novo produto</button>
+      <button type="button" role="tab" id="tabC" aria-selected="false">Nova categoria</button>
+    </div>
+
+    <form id="fP" novalidate>
+      <label>Categoria
+        <select id="pCat" required></select>
+      </label>
+      <label>Nome do produto
+        <input id="pNome" required placeholder="Ex.: Galaxy S25">
+      </label>
+      <label>Descrição
+        <textarea id="pDesc" required placeholder="Ex.: Smartphone Samsung 256 GB"></textarea>
+      </label>
+      <label>Preço (R$)
+        <input id="pPreco" required inputmode="decimal" placeholder="0,00" pattern="^\d+([.,]\d{1,2})?$">
+      </label>
+      <button class="btn">Cadastrar produto</button>
+    </form>
+
+    <form id="fC" novalidate hidden>
+      <label>Nome da categoria
+        <input id="cNome" required placeholder="Ex.: Games">
+      </label>
+      <button class="btn">Cadastrar categoria</button>
+    </form>
+  </aside>
+
+  <main class="list">
+    <div class="bar">
+      <form class="search" id="fId" novalidate>
+        <input id="busca" type="search" placeholder="Buscar por nome ou ID" aria-label="Buscar por nome ou ID">
+      </form>
+    </div>
+    <div class="chips" id="chips" aria-label="Filtrar por categoria"></div>
+    <p class="hint" id="hint"></p>
+
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>ID</th><th>Produto</th><th>Categoria</th><th>Preço</th><th>Cadastro</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="hint">Começa com os mesmos dados de exemplo do projeto Java.</p>
+  </main>
+</div>
+
+<!-- Modal: ver / alterar produto -->
+<dialog id="dlg">
+  <div id="view">
+    <h3 id="vTitle"></h3>
+    <dl id="vInfo"></dl>
+    <div class="acts">
+      <button type="button" class="btn ghost" id="vClose">Fechar</button>
+      <button type="button" class="btn" id="vEdit">Alterar produto</button>
+    </div>
+  </div>
+  <form id="fE" novalidate hidden>
+    <h3>Alterar produto</h3>
+    <label>Categoria <select id="eCat" required></select></label>
+    <label>Nome <input id="eNome" required></label>
+    <label>Descrição <textarea id="eDesc" required></textarea></label>
+    <label>Preço (R$) <input id="ePreco" required inputmode="decimal" pattern="^\d+([.,]\d{1,2})?$"></label>
+    <div class="acts">
+      <button type="button" class="btn ghost" id="eCancel">Cancelar</button>
+      <button class="btn">Salvar alterações</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+  /* ---------- "Repositório" (igual às CollectionRepository do Java) ---------- */
+  const KEY = 'projetocad-v1';
+  const seed = () => ({
+    categorias: [
+      { id: 1, nome: 'Eletrônicos' },
+      { id: 2, nome: 'Celulares' },
+      { id: 3, nome: 'Livros' }
+    ],
+    produtos: [
+      { id: 1, nome: 'Iphone 16', descricao: 'Aparelho celular Apple', preco: 8000, categoriaId: 2, data: new Date().toISOString() }
+    ]
+  });
+
+  let db;
+  try { db = JSON.parse(localStorage.getItem(KEY)) || seed() } catch { db = seed() }
+  const salvar = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch {} };
+  const nextId = list => Math.max(0, ...list.map(x => x.id)) + 1;
+  const mesmoNome = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+  const repo = {
+    salvarCategoria(nome) {
+      if (db.categorias.some(c => mesmoNome(c.nome, nome))) throw 'Esta categoria já está listada!';
+      const c = { id: nextId(db.categorias), nome: nome.trim() };
+      db.categorias.push(c); salvar(); return c;
+    },
+    salvarProduto(p) {
+      if (db.produtos.some(x => x.id !== p.id && mesmoNome(x.nome, p.nome))) throw 'Este produto já está listado!';
+      if (p.id) Object.assign(db.produtos.find(x => x.id === p.id), p);
+      else db.produtos.push(p = { ...p, id: nextId(db.produtos), data: new Date().toISOString() });
+      salvar(); return p;
+    },
+    produtoPorId: id => db.produtos.find(p => p.id === id),
+    categoria: id => db.categorias.find(c => c.id === id)
+  };
+
+  /* ---------- Utilitários ---------- */
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const dataBR = iso => new Date(iso).toLocaleDateString('pt-BR');
+  const lerPreco = t => Number(String(t).replace(',', '.'));
+
+  let filtroCat = 0, ultimo = 0, atual = null, tToast;
+
+  const toast = (msg, err) => {
+    const t = $('toast');
+    t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+    clearTimeout(tToast); tToast = setTimeout(() => t.className = 'toast', 2600);
+  };
+
+  /* ---------- Desenho da tela ---------- */
+  const opcoesCat = sel => db.categorias.map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.nome)}</option>`).join('');
+
+  function render() {
+    const total = db.produtos.reduce((s, p) => s + p.preco, 0);
+    $('stats').innerHTML = [
+      [db.produtos.length, 'produtos'],
+      [db.categorias.length, 'categorias'],
+      [brl.format(total).replace(/,\d+$/, ''), 'valor total']
+    ].map(([n, l]) => `<div><b>${esc(n)}</b><span>${l}</span></div>`).join('');
+
+    const selP = Number($('pCat').value) || 2;
+    $('pCat').innerHTML = opcoesCat(selP);
+
+    $('chips').innerHTML = [{ id: 0, nome: 'Todas' }, ...db.categorias].map(c => {
+      const n = c.id ? db.produtos.filter(p => p.categoriaId === c.id).length : db.produtos.length;
+      return `<button type="button" data-cat="${c.id}" aria-pressed="${c.id === filtroCat}">${esc(c.nome)} · ${n}</button>`;
+    }).join('');
+
+    const q = $('busca').value.trim().toLowerCase();
+    const porId = /^\d+$/.test(q) ? Number(q) : 0;
+    const lista = db.produtos.filter(p =>
+      (!filtroCat || p.categoriaId === filtroCat) &&
+      (!q || (porId ? p.id === porId : (p.nome + ' ' + p.descricao).toLowerCase().includes(q)))
+    );
+
+    $('hint').textContent = porId
+      ? (lista.length ? `Produto com ID ${porId}` : `Produto com ID ${porId} não encontrado.`)
+      : filtroCat && !lista.length ? 'Não foram encontrados produtos nesta categoria.' : '';
+
+    $('rows').innerHTML = lista.length ? lista.map(p => `
+      <tr data-id="${p.id}"${p.id === ultimo ? ' class="flash"' : ''}>
+        <td class="num" data-l="ID">#${p.id}</td>
+        <td data-l="Produto"><b>${esc(p.nome)}</b><small>${esc(p.descricao)}</small></td>
+        <td data-l="Categoria"><span class="tag">${esc(repo.categoria(p.categoriaId)?.nome ?? '—')}</span></td>
+        <td class="num" data-l="Preço">${brl.format(p.preco)}</td>
+        <td class="num" data-l="Cadastro">${dataBR(p.data)}</td>
+        <td><button type="button" class="act" data-ver="${p.id}">Ver</button></td>
+      </tr>`).join('') : `<tr><td colspan="6" class="empty">Nenhum produto por aqui.</td></tr>`;
+  }
+
+  /* ---------- Abas ---------- */
+  const aba = p => {
+    $('tabP').setAttribute('aria-selected', p); $('tabC').setAttribute('aria-selected', !p);
+    $('fP').hidden = !p; $('fC').hidden = p;
+  };
+  $('tabP').onclick = () => aba(true);
+  $('tabC').onclick = () => aba(false);
+
+  /* ---------- Cadastrar produto ---------- */
+  $('fP').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target;
+    if (!f.checkValidity() || lerPreco($('pPreco').value) <= 0) { f.reportValidity(); return toast('Confira os campos destacados.', true) }
+    try {
+      const p = repo.salvarProduto({
+        nome: $('pNome').value.trim(), descricao: $('pDesc').value.trim(),
+        preco: lerPreco($('pPreco').value), categoriaId: Number($('pCat').value)
+      });
+      ultimo = p.id; f.reset(); render();
+      toast(`Produto ${p.nome} foi salvo com sucesso`);
+    } catch (m) { toast(m, true) }
+  });
+
+  /* ---------- Cadastrar categoria ---------- */
+  $('fC').addEventListener('submit', e => {
+    e.preventDefault();
+    const nome = $('cNome').value;
+    if (!nome.trim()) return toast('Informe o nome da categoria.', true);
+    try {
+      const c = repo.salvarCategoria(nome);
+      e.target.reset(); render(); $('pCat').value = c.id; aba(true);
+      toast(`Categoria ${c.nome} foi salva com sucesso`);
+    } catch (m) { toast(m, true) }
+  });
+
+  /* ---------- Busca e filtro ---------- */
+  $('busca').addEventListener('input', render);
+  $('fId').addEventListener('submit', e => e.preventDefault());
+  $('chips').addEventListener('click', e => {
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    filtroCat = Number(b.dataset.cat); render();
+  });
+
+  /* ---------- Ver / alterar (modal) ---------- */
+  const abrir = id => {
+    atual = repo.produtoPorId(id); if (!atual) return;
+    $('vTitle').textContent = atual.nome;
+    $('vInfo').innerHTML = [
+      ['ID', '#' + atual.id], ['Descrição', atual.descricao], ['Preço', brl.format(atual.preco)],
+      ['Categoria', repo.categoria(atual.categoriaId)?.nome ?? '—'], ['Cadastro', dataBR(atual.data)]
+    ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+    $('view').hidden = false; $('fE').hidden = true;
+    $('dlg').showModal();
+  };
+  $('rows').addEventListener('click', e => {
+    const b = e.target.closest('[data-ver]'); if (b) abrir(Number(b.dataset.ver));
+  });
+  $('vClose').onclick = $('eCancel').onclick = () => $('dlg').close();
+  $('vEdit').onclick = () => {
+    $('eCat').innerHTML = opcoesCat(atual.categoriaId);
+    $('eNome').value = atual.nome; $('eDesc').value = atual.descricao;
+    $('ePreco').value = String(atual.preco).replace('.', ',');
+    $('view').hidden = true; $('fE').hidden = false; $('eNome').focus();
+  };
+  $('fE').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!e.target.checkValidity() || lerPreco($('ePreco').value) <= 0) { e.target.reportValidity(); return toast('Confira os campos destacados.', true) }
+    try {
+      const p = repo.salvarProduto({
+        ...atual, nome: $('eNome').value.trim(), descricao: $('eDesc').value.trim(),
+        preco: lerPreco($('ePreco').value), categoriaId: Number($('eCat').value)
+      });
+      ultimo = p.id; $('dlg').close(); render();
+      toast(`Produto ${p.nome} foi salvo com sucesso`);
+    } catch (m) { toast(m, true) }
+  });
+
+  render();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
